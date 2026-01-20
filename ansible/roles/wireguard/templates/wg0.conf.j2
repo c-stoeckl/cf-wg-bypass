@@ -1,0 +1,22 @@
+# WireGuard Server Configuration
+# Managed by Ansible - Do not edit manually
+
+[Interface]
+Address = {{ wireguard_server_ip }}
+ListenPort = {{ wireguard_port }}
+PrivateKey = {{ server_private_key_content.content | b64decode | trim }}
+
+# PostUp/PostDown rules for NAT
+PostUp = iptables -A FORWARD -i %i -j ACCEPT; iptables -A FORWARD -o %i -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+PostDown = iptables -D FORWARD -i %i -j ACCEPT; iptables -D FORWARD -o %i -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+
+# IPv6 NAT rules
+PostUp = ip6tables -A FORWARD -i %i -j ACCEPT; ip6tables -A FORWARD -o %i -j ACCEPT; ip6tables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+PostDown = ip6tables -D FORWARD -i %i -j ACCEPT; ip6tables -D FORWARD -o %i -j ACCEPT; ip6tables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+
+# Client peer configuration
+[Peer]
+# Client device
+PublicKey = REPLACE_WITH_CLIENT_PUBLIC_KEY
+AllowedIPs = {{ client_ip }}
+PersistentKeepalive = 25

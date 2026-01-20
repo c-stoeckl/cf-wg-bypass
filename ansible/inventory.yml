@@ -1,0 +1,21 @@
+---
+# This inventory can be populated manually or from Terraform output
+# To get server IP from Terraform: cd ../terraform && terraform output -raw server_ip
+
+all:
+  children:
+    wireguard_servers:
+      hosts:
+        cf-wireguard:
+          ansible_host: "{{ lookup('pipe', 'cd ../terraform && terraform output -raw server_ip 2>/dev/null || echo 127.0.0.1') }}"
+          ansible_user: root
+          ansible_python_interpreter: /usr/bin/python3
+
+          # WireGuard configuration
+          wireguard_interface: wg0
+          wireguard_port: 51820
+          wireguard_network: 10.200.0.0/24
+          wireguard_server_ip: 10.200.0.1/24
+
+          # Client configuration
+          client_ip: 10.200.0.2/32

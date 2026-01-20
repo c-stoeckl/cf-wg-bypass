@@ -1,0 +1,39 @@
+---
+- name: Configure WireGuard VPN for Cloudflare bypass
+  hosts: wireguard_servers
+  become: yes
+  gather_facts: yes
+
+  pre_tasks:
+    - name: Wait for system to be ready
+      wait_for_connection:
+        timeout: 300
+
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+  roles:
+    - wireguard
+
+  post_tasks:
+    - name: Display server public key
+      debug:
+        msg: "Server WireGuard public key: {{ server_public_key.stdout }}"
+      when: server_public_key is defined
+
+    - name: Save server public key to local file
+      local_action:
+        module: copy
+        content: "{{ server_public_key.stdout }}"
+        dest: "../.server_public_key"
+      when: server_public_key is defined
+
+    - name: Display connection instructions
+      debug:
+        msg:
+          - "WireGuard server configured successfully!"
+          - "Server endpoint: {{ ansible_host }}:{{ wireguard_port }}"
+          - "Server public key saved to: ../.server_public_key"
+          - "Next step: Run scripts/generate-client-config.sh to create client configuration"

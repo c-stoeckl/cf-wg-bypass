@@ -1,0 +1,113 @@
+---
+- name: Install WireGuard
+  apt:
+    name:
+      - wireguard
+      - wireguard-tools
+      - ufw
+      - curl
+      - jq
+    state: present
+
+- name: Enable IP forwarding (IPv4)
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: '1'
+    state: present
+    reload: yes
+    sysctl_file: /etc/sysctl.d/99-wireguard.conf
+
+- name: Enable IP forwarding (IPv6)
+  sysctl:
+    name: net.ipv6.conf.all.forwarding
+    value: '1'
+    state: present
+    reload: yes
+    sysctl_file: /etc/sysctl.d/99-wireguard.conf
+
+- name: Check if server private key exists
+  stat:
+    path: /etc/wireguard/server_private.key
+  register: server_private_key_file
+
+- name: Generate server private key
+  shell: wg genkey
+  register: server_private_key_generated
+  when: not server_private_key_file.stat.exists
+  no_log: true
+
+- name: Save server private key
+  copy:
+    content: "{{ server_private_key_generated.stdout }}"
+    dest: /etc/wireguard/server_private.key
+    mode: '0600'
+  when: not server_private_key_file.stat.exists
+  no_log: true
+
+- name: Read server private key
+  slurp:
+    src: /etc/wireguard/server_private.key
+  register: server_private_key_content
+  no_log: true
+
+- name: Generate server public key
+  shell: echo "{{ server_private_key_content.content | b64decode | trim }}" | wg pubkey
+  register: server_public_key
+  changed_when: false
+
+- name: Display server public key
+  debug:
+    msg: "Server public key: {{ server_public_key.stdout }}"
+
+- name: Fetch Cloudflare IPv4 ranges
+  uri:
+    url: https://www.cloudflare.com/ips-v4
+    return_content: yes
+  register: cloudflare_ipv4_ranges
+  delegate_to: localhost
+  become: no
+
+- name: Fetch Cloudflare IPv6 ranges
+  uri:
+    url: https://www.cloudflare.com/ips-v6
+    return_content: yes
+  register: cloudflare_ipv6_ranges
+  delegate_to: localhost
+  become: no
+
+- name: Deploy WireGuard configuration
+  template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    mode: '0600'
+  notify: restart wireguard
+
+- name: Configure UFW defaults
+  ufw:
+    direction: "{{ item.direction }}"
+    policy: "{{ item.policy }}"
+  loop:
+    - { direction: 'incoming', policy: 'deny' }
+    - { direction: 'outgoing', policy: 'allow' }
+
+- name: Allow SSH through firewall
+  ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+
+- name: Allow WireGuard through firewall
+  ufw:
+    rule: allow
+    port: "{{ wireguard_port }}"
+    proto: udp
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+
+- name: Enable and start WireGuard
+  systemd:
+    name: wg-quick@{{ wireguard_interface }}
+    enabled: yes
+    state: started

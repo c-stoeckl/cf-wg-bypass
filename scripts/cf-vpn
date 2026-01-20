@@ -1,0 +1,217 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+CONFIG_FILE="/usr/local/etc/wireguard/cf-bypass.conf"
+INTERFACE_NAME="cf-bypass"
+
+# Check if running as root for certain commands
+check_root() {
+    if [[ $EUID -ne 0 ]]; then
+        echo -e "${RED}Error: This command requires root privileges${NC}"
+        echo "Please run with: sudo $0 $@"
+        exit 1
+    fi
+}
+
+# Check if config exists
+check_config() {
+    if [[ ! -f "${CONFIG_FILE}" ]]; then
+        echo -e "${RED}Error: Configuration file not found: ${CONFIG_FILE}${NC}"
+        echo "Run 'generate-client-config.sh' first to create the configuration."
+        exit 1
+    fi
+}
+
+# Start the VPN
+start_vpn() {
+    check_root
+    check_config
+
+    echo -e "${BLUE}Starting Cloudflare VPN bypass...${NC}"
+
+    if wg show "${INTERFACE_NAME}" &> /dev/null; then
+        echo -e "${YELLOW}VPN is already running${NC}"
+        exit 0
+    fi
+
+    wg-quick up "${CONFIG_FILE}"
+    echo -e "${GREEN}✓ VPN started successfully${NC}"
+    echo
+    echo "Run 'cf-vpn status' to check connection status"
+}
+
+# Stop the VPN
+stop_vpn() {
+    check_root
+
+    echo -e "${BLUE}Stopping Cloudflare VPN bypass...${NC}"
+
+    if ! wg show "${INTERFACE_NAME}" &> /dev/null; then
+        echo -e "${YELLOW}VPN is not running${NC}"
+        exit 0
+    fi
+
+    wg-quick down "${CONFIG_FILE}"
+    echo -e "${GREEN}✓ VPN stopped successfully${NC}"
+}
+
+# Show VPN status
+show_status() {
+    echo -e "${BLUE}Cloudflare VPN Bypass Status${NC}"
+    echo "==============================="
+    echo
+
+    if ! wg show "${INTERFACE_NAME}" &> /dev/null; then
+        echo -e "${RED}Status: Disconnected${NC}"
+        return
+    fi
+
+    echo -e "${GREEN}Status: Connected${NC}"
+    echo
+
+    # Get interface details
+    wg show "${INTERFACE_NAME}"
+    echo
+
+    # Show routing for a sample Cloudflare IP
+    echo "Sample routing check:"
+    echo -e "${YELLOW}Cloudflare IP (1.1.1.1):${NC}"
+    ip route get 1.1.1.1 | head -1 || true
+    echo
+    echo -e "${YELLOW}Non-Cloudflare IP (8.8.8.8):${NC}"
+    ip route get 8.8.8.8 | head -1 || true
+}
+
+# Test VPN connection
+test_vpn() {
+    echo -e "${BLUE}Testing Cloudflare VPN Bypass${NC}"
+    echo "==============================="
+    echo
+
+    # Check if VPN is running
+    if ! wg show "${INTERFACE_NAME}" &> /dev/null; then
+        echo -e "${RED}Error: VPN is not running${NC}"
+        echo "Start the VPN first with: sudo cf-vpn start"
+        exit 1
+    fi
+
+    echo "1. Testing Cloudflare connectivity..."
+    echo -n "   Fetching https://cloudflare.com/cdn-cgi/trace ... "
+    if curl -s --max-time 5 https://cloudflare.com/cdn-cgi/trace > /tmp/cf-trace.txt; then
+        CF_IP=$(grep "ip=" /tmp/cf-trace.txt | cut -d= -f2)
+        echo -e "${GREEN}✓${NC}"
+        echo "   Your IP as seen by Cloudflare: ${CF_IP}"
+    else
+        echo -e "${RED}✗ Failed${NC}"
+    fi
+    echo
+
+    echo "2. Testing Cloudflare site speed..."
+    echo -n "   Testing https://agents.craft.do/ ... "
+    TIME=$(curl -o /dev/null -s -w '%{time_total}' --max-time 10 https://agents.craft.do/ || echo "timeout")
+    if [[ "${TIME}" != "timeout" ]]; then
+        echo -e "${GREEN}✓ ${TIME}s${NC}"
+    else
+        echo -e "${RED}✗ Timeout${NC}"
+    fi
+    echo
+
+    echo "3. Testing non-Cloudflare routing..."
+    echo -n "   Checking your public IP (via ipinfo.io) ... "
+    if PUBLIC_IP=$(curl -s --max-time 5 https://ipinfo.io/ip); then
+        echo -e "${GREEN}✓${NC}"
+        echo "   Your public IP: ${PUBLIC_IP}"
+        echo "   (This should be your ISP IP, not the VPN server)"
+    else
+        echo -e "${RED}✗ Failed${NC}"
+    fi
+    echo
+
+    echo "4. Checking routes..."
+    echo "   Route to Cloudflare (1.1.1.1):"
+    ip route get 1.1.1.1 | head -1 | sed 's/^/     /'
+    echo "   Route to Google DNS (8.8.8.8):"
+    ip route get 8.8.8.8 | head -1 | sed 's/^/     /'
+    echo
+
+    echo -e "${GREEN}Test complete!${NC}"
+}
+
+# Restart VPN
+restart_vpn() {
+    check_root
+    check_config
+
+    echo -e "${BLUE}Restarting Cloudflare VPN bypass...${NC}"
+
+    if wg show "${INTERFACE_NAME}" &> /dev/null; then
+        wg-quick down "${CONFIG_FILE}"
+    fi
+
+    wg-quick up "${CONFIG_FILE}"
+    echo -e "${GREEN}✓ VPN restarted successfully${NC}"
+}
+
+# Show help
+show_help() {
+    cat <<EOF
+${GREEN}cf-vpn${NC} - Cloudflare VPN Bypass Management Tool
+
+${YELLOW}Usage:${NC}
+    cf-vpn <command>
+
+${YELLOW}Commands:${NC}
+    ${GREEN}start${NC}      Start the VPN tunnel (requires sudo)
+    ${GREEN}stop${NC}       Stop the VPN tunnel (requires sudo)
+    ${GREEN}restart${NC}    Restart the VPN tunnel (requires sudo)
+    ${GREEN}status${NC}     Show VPN connection status
+    ${GREEN}test${NC}       Run diagnostics and test routing
+    ${GREEN}help${NC}       Show this help message
+
+${YELLOW}Examples:${NC}
+    sudo cf-vpn start       # Start the VPN
+    cf-vpn status           # Check if VPN is running
+    cf-vpn test            # Test VPN routing
+    sudo cf-vpn stop        # Stop the VPN
+
+${YELLOW}Notes:${NC}
+    - The VPN only routes Cloudflare IP ranges through the tunnel
+    - All other traffic goes through your normal connection (split-tunnel)
+    - Configuration file: ${CONFIG_FILE}
+EOF
+}
+
+# Main command handler
+case "${1:-}" in
+    start)
+        start_vpn
+        ;;
+    stop)
+        stop_vpn
+        ;;
+    restart)
+        restart_vpn
+        ;;
+    status)
+        show_status
+        ;;
+    test)
+        test_vpn
+        ;;
+    help|--help|-h)
+        show_help
+        ;;
+    *)
+        echo -e "${RED}Error: Unknown command '${1:-}'${NC}"
+        echo
+        show_help
+        exit 1
+        ;;
+esac
