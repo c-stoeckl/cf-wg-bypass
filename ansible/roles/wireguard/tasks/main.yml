@@ -5,8 +5,6 @@
       - wireguard
       - wireguard-tools
       - ufw
-      - curl
-      - jq
     state: present
 
 - name: Enable IP forwarding (IPv4)
@@ -54,26 +52,6 @@
   shell: echo "{{ server_private_key_content.content | b64decode | trim }}" | wg pubkey
   register: server_public_key
   changed_when: false
-
-- name: Display server public key
-  debug:
-    msg: "Server public key: {{ server_public_key.stdout }}"
-
-- name: Fetch Cloudflare IPv4 ranges
-  uri:
-    url: https://www.cloudflare.com/ips-v4
-    return_content: yes
-  register: cloudflare_ipv4_ranges
-  delegate_to: localhost
-  become: no
-
-- name: Fetch Cloudflare IPv6 ranges
-  uri:
-    url: https://www.cloudflare.com/ips-v6
-    return_content: yes
-  register: cloudflare_ipv6_ranges
-  delegate_to: localhost
-  become: no
 
 - name: Deploy WireGuard configuration
   template:

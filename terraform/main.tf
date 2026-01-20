@@ -88,9 +88,4 @@ resource "hcloud_server" "wireguard" {
     ipv4_enabled = true
     ipv6_enabled = true
   }
-
-  # Wait for server to be fully ready
-  lifecycle {
-    create_before_destroy = true
-  }
 }
