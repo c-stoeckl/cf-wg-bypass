@@ -46,3 +46,9 @@ Thumbs.db
 # Temporary files
 /tmp/
 *.tmp
+
+# Generated/cached data
+.cf_ips_v4.txt
+.cf_ips_v6.txt
+.client_private.key
+.client_public.key

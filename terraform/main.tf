@@ -16,11 +16,21 @@ provider "hcloud" {
 resource "hcloud_ssh_key" "default" {
   name       = "cf-wireguard-key"
   public_key = file(var.ssh_public_key_path)
+
+  labels = {
+    purpose = "wireguard-vpn"
+    managed = "terraform"
+  }
 }
 
 # Firewall for WireGuard server
 resource "hcloud_firewall" "wireguard" {
   name = "wireguard-firewall"
+
+  labels = {
+    purpose = "wireguard-vpn"
+    managed = "terraform"
+  }
 
   # Allow SSH
   rule {

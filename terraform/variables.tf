@@ -11,9 +11,9 @@ variable "server_name" {
 }
 
 variable "server_type" {
-  description = "Hetzner server type (CX11 is cheapest)"
+  description = "Hetzner server type (CAX11 is cheapest ARM-based)"
   type        = string
-  default     = "cx22"  # cx22 for better performance, cx11 for cheapest
+  default     = "cax11"  # cax11 ARM-based, good performance and cheap
 }
 
 variable "server_location" {

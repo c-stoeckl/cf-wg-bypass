@@ -122,29 +122,48 @@ This will verify:
 
 ## Usage
 
-### cf-vpn CLI Tool
+### Option 1: WireGuard GUI App (Recommended)
+
+You can manage the VPN connection using the official WireGuard GUI app:
+
+**Install WireGuard App:**
+```bash
+# Via Homebrew
+brew install --cask wireguard-tools
+
+# Or download from: https://www.wireguard.com/install/
+# Or App Store: Search for "WireGuard"
+```
+
+**Import Configuration:**
+1. Open WireGuard app
+2. Click "Import tunnel(s) from file"
+3. Select `~/projects/cf-wireguard-bypass/CloudflareBypass.conf`
+4. Toggle the tunnel on/off from the GUI
+5. View connection stats, handshakes, and transfer data
+
+**Benefits:**
+- Easy on/off toggle
+- Visual connection status
+- Real-time transfer statistics
+- No sudo password required
+- Runs in menu bar
+
+### Option 2: cf-vpn CLI Tool
 
 ```bash
 # Start VPN
-sudo ./cf-vpn start
+cd ~/projects/cf-wireguard-bypass
+sudo wg-quick up ./cf-bypass.conf
 
 # Check status
-./cf-vpn status
-
-# Run diagnostics
-./cf-vpn test
+sudo wg show
 
 # Stop VPN
-sudo ./cf-vpn stop
-
-# Restart VPN
-sudo ./cf-vpn restart
-
-# Show help
-./cf-vpn help
+sudo wg-quick down ./cf-bypass.conf
 ```
 
-### Optional: Install Globally
+### Option 3: Install CLI Globally
 
 ```bash
 sudo ln -s ~/projects/cf-wireguard-bypass/scripts/cf-vpn /usr/local/bin/cf-vpn
@@ -331,14 +350,67 @@ reboot  # If kernel updated
 
 ## Teardown
 
-To completely remove all infrastructure:
+### Safety First: Verify What Will Be Destroyed
+
+**IMPORTANT:** Before destroying infrastructure, verify that only WireGuard resources will be deleted.
+
+```bash
+cd ~/projects/cf-wireguard-bypass/scripts
+./safe-destroy.sh
+```
+
+This safety script will:
+- List all resources managed by Terraform (should be exactly 3)
+- Show detailed resource information
+- Verify resource labels and names
+- Display what will be destroyed
+- Require explicit confirmation
+
+### Resources Managed by This Project
+
+Terraform will **ONLY** destroy these 3 resources:
+
+1. **hcloud_server.wireguard** - VPS server (cf-wireguard-vpn)
+2. **hcloud_firewall.wireguard** - Firewall rules (wireguard-firewall)
+3. **hcloud_ssh_key.default** - SSH key (cf-wireguard-key)
+
+All resources have labels:
+- `purpose = "wireguard-vpn"`
+- `managed = "terraform"`
+
+### Destroy Infrastructure
+
+After running the safety check, destroy the infrastructure:
 
 ```bash
 cd ~/projects/cf-wireguard-bypass/terraform
 terraform destroy
 ```
 
-This deletes the server and all associated resources. Your monthly billing stops immediately.
+Type `yes` when prompted. Billing stops immediately.
+
+### What Is NOT Destroyed
+
+Terraform will **NOT** affect:
+- Any other servers in your Hetzner project
+- Any other SSH keys
+- Any other firewalls
+- Networks, volumes, or load balancers
+- Resources without the `wireguard-vpn` label
+
+### Manual Cleanup (Optional)
+
+After Terraform destroy, you may want to remove local files:
+
+```bash
+# Stop VPN if running
+sudo wg-quick down ~/projects/cf-wireguard-bypass/cf-bypass.conf
+
+# Remove project directory
+rm -rf ~/projects/cf-wireguard-bypass
+
+# Or keep it for future use
+```
 
 ## Advanced Configuration
 
