@@ -2,6 +2,21 @@
 
 A complete infrastructure-as-code solution to bypass Deutsche Telekom → Telia → Cloudflare peering congestion using a WireGuard VPN with split-tunneling.
 
+## 📚 Documentation
+
+| Document | Purpose | When to Use |
+|----------|---------|-------------|
+| **[DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md)** | 👈 **Start here!** Step-by-step deployment | First deployment |
+| **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** | 🚀 Common commands & operations | Daily use |
+| **[DEPLOYMENT_LOG.md](DEPLOYMENT_LOG.md)** | Detailed deployment experience | Troubleshooting |
+| **[LESSONS_LEARNED.md](LESSONS_LEARNED.md)** | Issues & solutions from first deployment | Understanding problems |
+| **[README.md](README.md)** | This file - Overview and reference | General info |
+
+**First time deploying?** Follow [DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md) (~15 minutes)
+**Need quick help?** Check [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
+
+---
+
 ## Problem
 
 Deutsche Telekom's peering with Cloudflare through Telia is severely congested, causing:
