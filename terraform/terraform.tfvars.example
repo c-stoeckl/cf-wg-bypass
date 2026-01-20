@@ -6,7 +6,7 @@ hcloud_token = "your-hetzner-cloud-api-token-here"
 
 # Optional: customize these settings
 # server_name = "cf-wireguard-vpn"
-# server_type = "cx22"  # cx11 is cheapest, cx22 has better performance
+# server_type = "cax11"  # ARM-based, widely available, ~EUR4/month
 # server_location = "nbg1"  # nbg1=Nuremberg, fsn1=Falkenstein, hel1=Helsinki
 # ssh_public_key_path = "~/.ssh/id_rsa.pub"
 # wireguard_port = "51820"

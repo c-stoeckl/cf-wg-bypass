@@ -2,21 +2,6 @@
 
 A complete infrastructure-as-code solution to bypass Deutsche Telekom → Telia → Cloudflare peering congestion using a WireGuard VPN with split-tunneling.
 
-## 📚 Documentation
-
-| Document | Purpose | When to Use |
-|----------|---------|-------------|
-| **[DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md)** | 👈 **Start here!** Step-by-step deployment | First deployment |
-| **[QUICK_REFERENCE.md](QUICK_REFERENCE.md)** | 🚀 Common commands & operations | Daily use |
-| **[DEPLOYMENT_LOG.md](DEPLOYMENT_LOG.md)** | Detailed deployment experience | Troubleshooting |
-| **[LESSONS_LEARNED.md](LESSONS_LEARNED.md)** | Issues & solutions from first deployment | Understanding problems |
-| **[README.md](README.md)** | This file - Overview and reference | General info |
-
-**First time deploying?** Follow [DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md) (~15 minutes)
-**Need quick help?** Check [QUICK_REFERENCE.md](QUICK_REFERENCE.md)
-
----
-
 ## Problem
 
 Deutsche Telekom's peering with Cloudflare through Telia is severely congested, causing:
@@ -39,7 +24,7 @@ Your Device
 - Infrastructure as Code: Reproducible with Terraform
 - Configuration Management: Automated with Ansible
 - Easy management: Simple CLI tool (`cf-vpn`)
-- Low cost: ~€4-5/month for Hetzner CX11
+- Low cost: ~€4/month for Hetzner CAX11
 
 ## Prerequisites
 
@@ -71,7 +56,7 @@ terraform apply
 ```
 
 This creates:
-- Hetzner VPS (CX11 or CX22)
+- Hetzner VPS (CAX11, ARM-based)
 - Firewall rules (WireGuard + SSH)
 - SSH key configuration
 
@@ -100,22 +85,9 @@ This will:
 - Fetch server details from Terraform
 - Fetch Cloudflare IP ranges
 - Create client config: `/usr/local/etc/wireguard/cf-bypass.conf`
-- Display your client public key
+- **Automatically register the client peer on the server**
 
-**IMPORTANT:** Copy the client public key displayed at the end and add it to the server:
-
-```bash
-# SSH to your server (IP shown in output)
-ssh root@YOUR_SERVER_IP
-
-# Edit WireGuard config
-nano /etc/wireguard/wg0.conf
-
-# Replace "REPLACE_WITH_CLIENT_PUBLIC_KEY" with your actual client public key
-
-# Restart WireGuard
-systemctl restart wg-quick@wg0
-```
+The script will connect to the server via SSH and register your client automatically. No manual configuration needed!
 
 ### 5. Start the VPN
 
@@ -348,11 +320,12 @@ reboot  # If kernel updated
 
 ## Cost Breakdown
 
-- **Hetzner CX11:** ~€4.15/month (2 vCPU, 4GB RAM, 40GB SSD)
-- **Hetzner CX22:** ~€5.83/month (2 vCPU, 4GB RAM, 80GB SSD) - better performance
+- **Hetzner CAX11:** ~€4/month (2 ARM vCPU, 4GB RAM, 40GB SSD)
 - **Traffic:** 20TB/month included (way more than needed)
 
-**Total:** €4-6/month depending on server type
+**Total:** ~€4/month
+
+**Note:** CX11/CX22 (Intel/AMD) are deprecated. Use CAX series (ARM-based) instead.
 
 ## Security Notes
 
@@ -363,23 +336,11 @@ reboot  # If kernel updated
 - Config files have restrictive permissions (600)
 - Keep `terraform.tfvars` and client keys safe (gitignored)
 
+## Limitations
+
+- **Single client:** Currently configured for one client device with IP `10.200.0.2/32`. For multiple clients, you would need to manually modify the client config generation script to use unique IPs (10.200.0.3, 10.200.0.4, etc.) and ensure each peer has a unique IP address in the WireGuard configuration.
+
 ## Teardown
-
-### Safety First: Verify What Will Be Destroyed
-
-**IMPORTANT:** Before destroying infrastructure, verify that only WireGuard resources will be deleted.
-
-```bash
-cd ~/projects/cf-wireguard-bypass/scripts
-./safe-destroy.sh
-```
-
-This safety script will:
-- List all resources managed by Terraform (should be exactly 3)
-- Show detailed resource information
-- Verify resource labels and names
-- Display what will be destroyed
-- Require explicit confirmation
 
 ### Resources Managed by This Project
 
@@ -445,7 +406,7 @@ Then `terraform apply` to recreate the server.
 For better performance:
 
 ```hcl
-server_type = "cx32"  # More CPU/RAM
+server_type = "cax21"  # More ARM CPU/RAM (CAX series recommended)
 ```
 
 ### Add IPv6 Support

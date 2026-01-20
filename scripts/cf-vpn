@@ -11,6 +11,19 @@ NC='\033[0m' # No Color
 CONFIG_FILE="/usr/local/etc/wireguard/cf-bypass.conf"
 INTERFACE_NAME="cf-bypass"
 
+# Platform detection
+PLATFORM=$(uname -s)
+
+# Cross-platform route lookup
+get_route() {
+    local ip=$1
+    if [[ "$PLATFORM" == "Darwin" ]]; then
+        route -n get "$ip" 2>/dev/null | grep -E "interface|gateway" | head -2 | tr '\n' ' '
+    else
+        ip route get "$ip" 2>/dev/null | head -1
+    fi
+}
+
 # Check if running as root for certain commands
 check_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -83,10 +96,10 @@ show_status() {
     # Show routing for a sample Cloudflare IP
     echo "Sample routing check:"
     echo -e "${YELLOW}Cloudflare IP (1.1.1.1):${NC}"
-    ip route get 1.1.1.1 | head -1 || true
+    get_route 1.1.1.1 || true
     echo
     echo -e "${YELLOW}Non-Cloudflare IP (8.8.8.8):${NC}"
-    ip route get 8.8.8.8 | head -1 || true
+    get_route 8.8.8.8 || true
 }
 
 # Test VPN connection
@@ -136,9 +149,9 @@ test_vpn() {
 
     echo "4. Checking routes..."
     echo "   Route to Cloudflare (1.1.1.1):"
-    ip route get 1.1.1.1 | head -1 | sed 's/^/     /'
+    get_route 1.1.1.1 | sed 's/^/     /'
     echo "   Route to Google DNS (8.8.8.8):"
-    ip route get 8.8.8.8 | head -1 | sed 's/^/     /'
+    get_route 8.8.8.8 | sed 's/^/     /'
     echo
 
     echo -e "${GREEN}Test complete!${NC}"

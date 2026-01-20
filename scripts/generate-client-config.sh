@@ -119,28 +119,58 @@ EOF
 sudo chmod 600 "${CONFIG_FILE}"
 echo -e "${GREEN}✓ Client configuration created: ${CONFIG_FILE}${NC}"
 
-# Display client public key for server configuration
+# Auto-register peer on server
+SERVER_IP=$(echo "${SERVER_ENDPOINT}" | cut -d: -f1)
+
 echo
-echo -e "${YELLOW}================================================${NC}"
-echo -e "${YELLOW}IMPORTANT: Add this to your server configuration${NC}"
-echo -e "${YELLOW}================================================${NC}"
+echo "Registering client peer on server..."
+
+# Check SSH connectivity first
+if ! ssh -o BatchMode=yes -o ConnectTimeout=5 root@${SERVER_IP} "true" 2>/dev/null; then
+    echo -e "${YELLOW}Warning: Cannot connect to server via SSH${NC}"
+    echo -e "${YELLOW}You may need to manually add the peer to the server${NC}"
+    echo
+    echo "Client Public Key: ${CLIENT_PUBLIC_KEY}"
+    echo "SSH command: ssh root@${SERVER_IP}"
+    echo "Then add to /etc/wireguard/wg0.conf:"
+    echo "[Peer]"
+    echo "PublicKey = ${CLIENT_PUBLIC_KEY}"
+    echo "AllowedIPs = 10.200.0.2/32"
+    echo "PersistentKeepalive = 25"
+    echo
+else
+    # Check if peer already exists
+    EXISTING_PEER=$(ssh -o BatchMode=yes root@${SERVER_IP} "wg show wg0 peers 2>/dev/null" | grep -F "${CLIENT_PUBLIC_KEY}" || true)
+
+    if [[ -n "${EXISTING_PEER}" ]]; then
+        echo -e "${YELLOW}✓ Peer already registered on server${NC}"
+    else
+        # Add peer immediately (no restart needed)
+        if ssh root@${SERVER_IP} "wg set wg0 peer ${CLIENT_PUBLIC_KEY} allowed-ips 10.200.0.2/32 persistent-keepalive 25" 2>/dev/null; then
+            # Also append to config for persistence across reboots
+            ssh root@${SERVER_IP} "cat >> /etc/wireguard/wg0.conf <<EOF
+
+[Peer]
+PublicKey = ${CLIENT_PUBLIC_KEY}
+AllowedIPs = 10.200.0.2/32
+PersistentKeepalive = 25
+EOF"
+            echo -e "${GREEN}✓ Peer registered on server${NC}"
+        else
+            echo -e "${YELLOW}Warning: Failed to register peer on server${NC}"
+            echo -e "${YELLOW}You may need to manually add the peer${NC}"
+            echo
+            echo "Client Public Key: ${CLIENT_PUBLIC_KEY}"
+        fi
+    fi
+fi
+
 echo
-echo "Client Public Key:"
-echo -e "${GREEN}${CLIENT_PUBLIC_KEY}${NC}"
+echo -e "${GREEN}Configuration complete!${NC}"
 echo
-echo "SSH to your server and run:"
-echo -e "${GREEN}ssh root@$(echo ${SERVER_ENDPOINT} | cut -d: -f1)${NC}"
+echo "Start the VPN with:"
+echo -e "${GREEN}sudo ./cf-vpn start${NC}"
 echo
-echo "Then edit /etc/wireguard/wg0.conf and replace:"
-echo "  REPLACE_WITH_CLIENT_PUBLIC_KEY"
-echo "with:"
-echo "  ${CLIENT_PUBLIC_KEY}"
-echo
-echo "Finally, restart WireGuard on the server:"
-echo -e "${GREEN}systemctl restart wg-quick@wg0${NC}"
-echo
-echo -e "${YELLOW}================================================${NC}"
-echo
-echo "Once done, start the VPN with:"
-echo -e "${GREEN}./cf-vpn start${NC}"
+echo "Or test the connection:"
+echo -e "${GREEN}./cf-vpn test${NC}"
 echo
